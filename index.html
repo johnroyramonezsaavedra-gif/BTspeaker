@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Karaoke Test</title>
+<style>
+:root{color-scheme:light;--bg:#fff;--fg:#181320;--box:#efeaff}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#15121c;--fg:#f3efff;--box:#2b2440}}
+body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg);max-width:520px;margin:auto;padding:16px}
+button,input{font:inherit;color:var(--fg);background:var(--box);border:0;border-radius:10px;padding:12px}
+input[type=search]{width:100%;box-sizing:border-box;margin:16px 0}
+#grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#grid button{min-height:80px}
+</style></head><body>
+<h1>Karaoke Test</h1>
+<button id="mic">Start microphone</button>
+<p><label>Mic volume <input type="range" id="vol" min="0" max="2" step="0.1" value="1"></label></p>
+<p id="status">Microphone is off</p>
+<input type="search" id="search" placeholder="Search song title">
+<div id="grid"></div>
+<script>
+const songs=["My Way","Bohemian Rhapsody","Anak","Dancing Queen","Perfect","Hallelujah","Narda","Ang Huling El Bimbo","I Will Survive","Yesterday"];
+const $=id=>document.getElementById(id);
+let stream,ctx,gain;
+$("mic").onclick=async()=>{
+  if(stream){
+    stream.getTracks().forEach(t=>t.stop());ctx.close();stream=null;
+    $("mic").textContent="Start microphone";$("status").textContent="Microphone is off";return;
+  }
+  $("mic").disabled=true;
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:"interactive"});
+    gain=ctx.createGain();gain.gain.value=$("vol").value;
+    ctx.createMediaStreamSource(stream).connect(gain).connect(ctx.destination);
+    await ctx.resume();
+    $("mic").textContent="Stop microphone";$("status").textContent="Microphone is on. Sing!";
+  }catch(e){
+    $("status").textContent="Could not use the microphone: "+e.message;
+  }
+  $("mic").disabled=false;
+};
+$("vol").oninput=e=>{if(gain)gain.gain.value=e.target.value};
+function show(){
+  const q=$("search").value.trim();
+  const found=songs.filter(s=>s.toLowerCase().includes(q.toLowerCase()));
+  if(q&&!found.length)found.push(q);
+  $("grid").replaceChildren(...found.map(title=>{
+    const b=document.createElement("button");b.textContent=title;
+    b.onclick=()=>window.open("https://www.youtube.com/results?search_query="+encodeURIComponent(title+" karaoke"),"_blank");
+    return b;
+  }));
+}
+$("search").oninput=show;show();
+</script></body></html>
